@@ -1,0 +1,24 @@
+!pip install -q -U qwen-asr opencc-python-reimplemented
+
+import torch
+from google.colab import files
+from qwen_asr import Qwen3ASRModel
+from opencc import OpenCC
+
+model = Qwen3ASRModel.from_pretrained(
+    "Qwen/Qwen3-ASR-1.7B",
+    dtype=torch.float16,  # T4 用 float16
+    device_map="cuda:0",
+    max_inference_batch_size=4,
+    max_new_tokens=4096,
+)
+
+for name in files.upload():
+    r = model.transcribe(audio=name, language=None)[0]
+    text = r.text
+    if r.language == "Chinese":
+        text = OpenCC("s2t").convert(text)  # 轉繁體
+    out = name.rsplit(".", 1)[0] + ".txt"
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(text)
+    files.download(out)
